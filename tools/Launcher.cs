@@ -41,9 +41,8 @@ class Launcher {
     if (!File.Exists(emu)) { Error("חסר הקובץ emulator\\melonDS.exe"); return; }
     if (!File.Exists(rom)) {
       if (!File.Exists(patch)) { Error("חסר הקובץ pokemon_platinum_hebrew.bps"); return; }
-      MessageBox.Show("בהפעלה הראשונה צריך לבחור את קובץ ה-ROM המקורי שלך של\n" +
-        "Pokémon Platinum (US, קוד CPUE). המשחק יתורגם לעברית ויישמר בתיקייה game.",
-        Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+      Info("בהפעלה הראשונה צריך לבחור את קובץ ה-ROM המקורי שלך של\n" +
+        "Pokémon Platinum (US, קוד CPUE).\nהמשחק יתורגם לעברית ויישמר במחשב.");
       var dlg = new OpenFileDialog();
       dlg.Title = "בחר את Pokémon Platinum (.nds)";
       dlg.Filter = "Nintendo DS ROM (*.nds)|*.nds|כל הקבצים|*.*";
@@ -53,8 +52,7 @@ class Launcher {
         Directory.CreateDirectory(Path.GetDirectoryName(rom));
         File.WriteAllBytes(rom, outp);
       } catch (Exception e) { Error(e.Message); return; }
-      MessageBox.Show("התרגום הותקן! בהפעלות הבאות המשחק ייפתח ישר.", Title,
-        MessageBoxButtons.OK, MessageBoxIcon.Information);
+      Info("התרגום הותקן! בהפעלות הבאות המשחק ייפתח ישר.");
     }
     var psi = new ProcessStartInfo(emu, "\"" + rom + "\"");
     psi.WorkingDirectory = Path.GetDirectoryName(emu);
@@ -62,7 +60,9 @@ class Launcher {
     Process.Start(psi);
   }
 
-  static void Error(string m) { MessageBox.Show(m, Title, MessageBoxButtons.OK, MessageBoxIcon.Error); }
+  const MessageBoxOptions Rtl = MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign;
+  static void Info(string m) { MessageBox.Show(m, Title, MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1, Rtl); }
+  static void Error(string m) { MessageBox.Show(m, Title, MessageBoxButtons.OK, MessageBoxIcon.Error, MessageBoxDefaultButton.Button1, Rtl); }
 }
 
 static class Bps {
