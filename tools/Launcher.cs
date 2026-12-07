@@ -1,15 +1,29 @@
-using System; using System.Diagnostics; using System.IO; using System.IO.Compression; using System.Reflection; using System.Windows.Forms;
-[assembly: System.Reflection.AssemblyTitle("Pokemon Platinum Hebrew")]
-[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
-class Launcher {
-  const string Title = "פוקימון פלטינום בעברית";
-  const string Ver = "1.2.0.0";
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection;
+using System.Threading.Tasks;
+using System.Windows.Forms;
 
-  [STAThread] static void Main(string[] args) {
-    if (args.Length == 4 && args[0] == "--apply") {   // command-line patching: --apply rom.nds patch.bps out.nds
+[assembly: AssemblyTitle("Pokemon Platinum Hebrew")]
+[assembly: AssemblyVersion("1.3.0.0")]
+
+class Launcher {
+  public const string Title = "פוקימון פלטינום בעברית";
+  const string Ver = "1.3.0.0";
+
+  [STAThread]
+  static void Main(string[] args) {
+    if (args.Length == 4 && args[0] == "--apply") {
       File.WriteAllBytes(args[3], Bps.Apply(File.ReadAllBytes(args[1]), File.ReadAllBytes(args[2])));
       return;
     }
+
+    Application.EnableVisualStyles();
+    Application.SetCompatibleTextRenderingDefault(false);
+
     string baseDir = AppDomain.CurrentDomain.BaseDirectory;
     string dir = File.Exists(Path.Combine(baseDir, "emulator", "melonDS.exe"))
       ? baseDir
@@ -23,52 +37,158 @@ class Launcher {
     bool needsExtract = !File.Exists(emu) || !File.Exists(patch)
       || !File.Exists(verFile) || File.ReadAllText(verFile).Trim() != Ver;
 
-    if (needsExtract) {
-      using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip")) {
-        if (s != null) {
-          Directory.CreateDirectory(dir);
-          string tmp = Path.Combine(dir, "_payload.zip");
-          using (var fs = File.Create(tmp)) s.CopyTo(fs);
-          using (var z = ZipFile.OpenRead(tmp)) {
-            foreach (var entry in z.Entries) {
-              if (string.IsNullOrEmpty(entry.Name)) continue;
-              string dest = Path.GetFullPath(Path.Combine(dir, entry.FullName));
-              if (!dest.StartsWith(Path.GetFullPath(dir), StringComparison.OrdinalIgnoreCase)) continue;
-              Directory.CreateDirectory(Path.GetDirectoryName(dest));
-              entry.ExtractToFile(dest, true);
-            }
-          }
-          File.Delete(tmp);
-          File.WriteAllText(verFile, Ver);
-        }
-      }
+    if (!needsExtract && File.Exists(emu) && File.Exists(rom)) {
+      LaunchEmulator(emu, rom);
+      return;
     }
 
-    if (!File.Exists(emu)) { Error("חסר הקובץ emulator\\melonDS.exe"); return; }
-    if (!File.Exists(rom)) {
-      if (!File.Exists(patch)) { Error("חסר הקובץ pokemon_platinum_hebrew.bps"); return; }
-      Info("בהפעלה הראשונה צריך לבחור את קובץ ה-ROM המקורי שלך של\n" +
-        "Pokémon Platinum (US, קוד CPUE).\nהמשחק יתורגם לעברית ויישמר במחשב.");
-      var dlg = new OpenFileDialog();
-      dlg.Title = "בחר את Pokémon Platinum (.nds)";
-      dlg.Filter = "Nintendo DS ROM (*.nds)|*.nds|כל הקבצים|*.*";
-      if (dlg.ShowDialog() != DialogResult.OK) return;
-      try {
-        byte[] outp = Bps.Apply(File.ReadAllBytes(dlg.FileName), File.ReadAllBytes(patch));
-        Directory.CreateDirectory(Path.GetDirectoryName(rom));
-        File.WriteAllBytes(rom, outp);
-      } catch (Exception e) { Error(e.Message); return; }
-      Info("התרגום הותקן! בהפעלות הבאות המשחק ייפתח ישר.");
-    }
+    Application.Run(new SetupForm(dir, emu, rom, patch, verFile, needsExtract));
+  }
+
+  public static void LaunchEmulator(string emu, string rom) {
     var psi = new ProcessStartInfo(emu, "\"" + rom + "\"");
     psi.WorkingDirectory = Path.GetDirectoryName(emu);
     psi.UseShellExecute = false;
     Process.Start(psi);
   }
+}
 
-  const MessageBoxOptions Rtl = MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign;
-  static void Info(string m) { MessageBox.Show(m, Title, MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1, Rtl); }
-  static void Error(string m) { MessageBox.Show(m, Title, MessageBoxButtons.OK, MessageBoxIcon.Error, MessageBoxDefaultButton.Button1, Rtl); }
+class SetupForm : Form {
+  readonly string dir, emu, rom, patch, verFile;
+  readonly Label status;
+  readonly Button btn;
+
+  public SetupForm(string dir, string emu, string rom, string patch, string verFile, bool needsExtract) {
+    this.dir = dir; this.emu = emu; this.rom = rom; this.patch = patch; this.verFile = verFile;
+
+    Text = Launcher.Title;
+    ClientSize = new Size(460, 250);
+    FormBorderStyle = FormBorderStyle.FixedDialog;
+    MaximizeBox = false;
+    StartPosition = FormStartPosition.CenterScreen;
+    RightToLeft = RightToLeft.Yes;
+    RightToLeftLayout = true;
+    BackColor = Color.FromArgb(15, 23, 42);
+    ForeColor = Color.FromArgb(248, 250, 252);
+    Font = new Font("Segoe UI", 10.5f);
+
+    var header = new Label {
+      Text = "פוקימון פלטינום בעברית · גרסה 1.3",
+      Font = new Font("Segoe UI", 14f, FontStyle.Bold),
+      ForeColor = Color.White,
+      Location = new Point(24, 20),
+      Size = new Size(412, 32),
+      TextAlign = ContentAlignment.MiddleRight
+    };
+
+    var desc = new Label {
+      Text = "בהפעלה הראשונה יש לבחור את קובץ ה-ROM המקורי שלך:\r\nPokémon Platinum (USA, קוד CPUE).\r\nהמשחק יתורגם לעברית, יישמר במחשב וייפתח אוטומטית.",
+      ForeColor = Color.FromArgb(203, 213, 225),
+      Location = new Point(24, 62),
+      Size = new Size(412, 66),
+      TextAlign = ContentAlignment.TopRight
+    };
+
+    btn = new Button {
+      Text = "בחר קובץ ROM (.nds) ושחק",
+      Font = new Font("Segoe UI", 11f, FontStyle.Bold),
+      BackColor = Color.FromArgb(37, 99, 235),
+      ForeColor = Color.White,
+      FlatStyle = FlatStyle.Flat,
+      Location = new Point(24, 142),
+      Size = new Size(412, 44),
+      Cursor = Cursors.Hand
+    };
+    btn.FlatAppearance.BorderSize = 0;
+    btn.Click += OnPickRom;
+
+    status = new Label {
+      Text = needsExtract ? "מכין את קבצי האמולטור..." : "מוכן לבחירת קובץ ה-ROM.",
+      ForeColor = Color.FromArgb(148, 163, 184),
+      Location = new Point(24, 200),
+      Size = new Size(412, 32),
+      TextAlign = ContentAlignment.MiddleRight
+    };
+
+    Controls.AddRange(new Control[] { header, desc, btn, status });
+
+    if (needsExtract) {
+      btn.Enabled = false;
+      Shown += async (s, e) => {
+        try {
+          await Task.Run(() => ExtractPayload());
+          if (File.Exists(emu) && File.Exists(rom)) {
+            Launcher.LaunchEmulator(emu, rom);
+            Close();
+            return;
+          }
+          status.Text = "הקבצים מוכנים. לחץ לבחירת ה-ROM.";
+          status.ForeColor = Color.FromArgb(74, 222, 128);
+          btn.Enabled = true;
+        } catch (Exception ex) {
+          status.Text = "שגיאה בחילוץ: " + ex.Message;
+          status.ForeColor = Color.FromArgb(248, 113, 113);
+        }
+      };
+    }
+  }
+
+  void ExtractPayload() {
+    using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip")) {
+      if (s == null) return;
+      Directory.CreateDirectory(dir);
+      string tmp = Path.Combine(dir, "_payload.zip");
+      using (var fs = File.Create(tmp)) s.CopyTo(fs);
+      using (var z = ZipFile.OpenRead(tmp)) {
+        foreach (var entry in z.Entries) {
+          if (string.IsNullOrEmpty(entry.Name)) continue;
+          string dest = Path.GetFullPath(Path.Combine(dir, entry.FullName));
+          if (!dest.StartsWith(Path.GetFullPath(dir), StringComparison.OrdinalIgnoreCase)) continue;
+          Directory.CreateDirectory(Path.GetDirectoryName(dest));
+          entry.ExtractToFile(dest, true);
+        }
+      }
+      File.Delete(tmp);
+      File.WriteAllText(verFile, Ver);
+    }
+  }
+
+  async void OnPickRom(object sender, EventArgs e) {
+    if (!File.Exists(emu)) { SetError("חסר הקובץ emulator\\melonDS.exe"); return; }
+    if (!File.Exists(patch)) { SetError("חסר הקובץ pokemon_platinum_hebrew.bps"); return; }
+
+    var dlg = new OpenFileDialog {
+      Title = "בחר את Pokémon Platinum (.nds)",
+      Filter = "Nintendo DS ROM (*.nds)|*.nds|כל הקבצים|*.*",
+      CheckFileExists = true
+    };
+    if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+    btn.Enabled = false;
+    status.ForeColor = Color.FromArgb(250, 204, 21);
+    status.Text = "מתרגם את המשחק לעברית, נא להמתין...";
+
+    try {
+      string srcPath = dlg.FileName;
+      await Task.Run(() => {
+        byte[] outp = Bps.Apply(File.ReadAllBytes(srcPath), File.ReadAllBytes(patch));
+        Directory.CreateDirectory(Path.GetDirectoryName(rom));
+        File.WriteAllBytes(rom, outp);
+      });
+      Launcher.LaunchEmulator(emu, rom);
+      Close();
+    } catch (Exception ex) {
+      btn.Enabled = true;
+      SetError(ex.Message);
+    }
+  }
+
+  void SetError(string msg) {
+    status.ForeColor = Color.FromArgb(248, 113, 113);
+    status.Text = msg.Replace("\n", " ");
+  }
+
+  const string Ver = "1.3.0.0";
 }
 
 static class Bps {
@@ -93,7 +213,7 @@ static class Bps {
       throw new Exception("קובץ התיקון פגום.");
     if (Crc(patch, patch.Length - 4) != U32(patch, patch.Length - 4)) throw new Exception("קובץ התיקון פגום.");
     if (Crc(src, src.Length) != U32(patch, patch.Length - 12))
-      throw new Exception("זה לא קובץ ה-ROM הנכון.\nצריך Pokémon Platinum בגרסה האמריקאית (CPUE), לא מכווץ ולא ערוך.");
+      throw new Exception("זה לא קובץ ה-ROM הנכון (נדרש Pokémon Platinum US).");
     int p = 4;
     Num(patch, ref p); int tsize = (int)Num(patch, ref p); int msize = (int)Num(patch, ref p); p += msize;
     byte[] o = new byte[tsize];
