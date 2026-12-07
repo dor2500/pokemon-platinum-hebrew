@@ -84,9 +84,10 @@ def main(out_path='out/pokemon_platinum_he.nds', orig='work/orig.nds'):
             except Exception as e:
                 errs += 1
                 new.append(orig_codes[k])
-        if idx == content.TWINLEAF_TEXT:
-            for key in content.ORDER:
-                s = layout('x\r', 'dialog', '', normalize(content.TEXTS[key]), widths, EXTRA, 216)
+        if idx in content.TOWN_TEXTS:
+            order, texts = content.TOWN_TEXTS[idx]
+            for key in order:
+                s = layout('x\r', 'dialog', '', normalize(texts[key]), widths, EXTRA, 216)
                 new.append(encode(s, EXTRA)); changed = True
         if idx == content.TRAINER_NAMES:
             for k, name in content.NAMES.items():
