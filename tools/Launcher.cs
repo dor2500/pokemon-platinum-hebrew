@@ -1,8 +1,9 @@
 using System; using System.Diagnostics; using System.IO; using System.IO.Compression; using System.Reflection; using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyTitle("Pokemon Platinum Hebrew")]
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
 class Launcher {
   const string Title = "פוקימון פלטינום בעברית";
+  const string Ver = "1.2.0.0";
 
   [STAThread] static void Main(string[] args) {
     if (args.Length == 4 && args[0] == "--apply") {   // command-line patching: --apply rom.nds patch.bps out.nds
@@ -17,8 +18,12 @@ class Launcher {
     string emu = Path.Combine(dir, "emulator", "melonDS.exe");
     string rom = Path.Combine(dir, "game", "pokemon_platinum_he.nds");
     string patch = Path.Combine(dir, "pokemon_platinum_hebrew.bps");
+    string verFile = Path.Combine(dir, "version.txt");
 
-    if (!File.Exists(emu) || !File.Exists(patch)) {
+    bool needsExtract = !File.Exists(emu) || !File.Exists(patch)
+      || !File.Exists(verFile) || File.ReadAllText(verFile).Trim() != Ver;
+
+    if (needsExtract) {
       using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip")) {
         if (s != null) {
           Directory.CreateDirectory(dir);
@@ -34,6 +39,7 @@ class Launcher {
             }
           }
           File.Delete(tmp);
+          File.WriteAllText(verFile, Ver);
         }
       }
     }
