@@ -1,18 +1,43 @@
-using System; using System.Diagnostics; using System.IO; using System.Windows.Forms;
+using System; using System.Diagnostics; using System.IO; using System.IO.Compression; using System.Reflection; using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyTitle("Pokemon Platinum Hebrew")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
 class Launcher {
   const string Title = "פוקימון פלטינום בעברית";
 
   [STAThread] static void Main(string[] args) {
-    string dir = AppDomain.CurrentDomain.BaseDirectory;
     if (args.Length == 4 && args[0] == "--apply") {   // command-line patching: --apply rom.nds patch.bps out.nds
       File.WriteAllBytes(args[3], Bps.Apply(File.ReadAllBytes(args[1]), File.ReadAllBytes(args[2])));
       return;
     }
+    string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+    string dir = File.Exists(Path.Combine(baseDir, "emulator", "melonDS.exe"))
+      ? baseDir
+      : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PokemonPlatinumHebrew");
+
     string emu = Path.Combine(dir, "emulator", "melonDS.exe");
     string rom = Path.Combine(dir, "game", "pokemon_platinum_he.nds");
     string patch = Path.Combine(dir, "pokemon_platinum_hebrew.bps");
+
+    if (!File.Exists(emu) || !File.Exists(patch)) {
+      using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip")) {
+        if (s != null) {
+          Directory.CreateDirectory(dir);
+          string tmp = Path.Combine(dir, "_payload.zip");
+          using (var fs = File.Create(tmp)) s.CopyTo(fs);
+          using (var z = ZipFile.OpenRead(tmp)) {
+            foreach (var entry in z.Entries) {
+              if (string.IsNullOrEmpty(entry.Name)) continue;
+              string dest = Path.GetFullPath(Path.Combine(dir, entry.FullName));
+              if (!dest.StartsWith(Path.GetFullPath(dir), StringComparison.OrdinalIgnoreCase)) continue;
+              Directory.CreateDirectory(Path.GetDirectoryName(dest));
+              entry.ExtractToFile(dest, true);
+            }
+          }
+          File.Delete(tmp);
+        }
+      }
+    }
+
     if (!File.Exists(emu)) { Error("חסר הקובץ emulator\\melonDS.exe"); return; }
     if (!File.Exists(rom)) {
       if (!File.Exists(patch)) { Error("חסר הקובץ pokemon_platinum_hebrew.bps"); return; }
