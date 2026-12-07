@@ -1,0 +1,18 @@
+# never commit game data
+*.nds
+*.srl
+*.sav
+*.dsv
+*.dst
+work/
+out/
+dist/
+__pycache__/
+
+# third-party reference files used during development (not ours to redistribute)
+tools/decomp/*
+!tools/decomp/opcodes.json
+tools/font.c
+tools/render_text.c
+tools/font_message.json
+tools/pl_font.order
